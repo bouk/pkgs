@@ -30,6 +30,8 @@ shift 1
 targetHost="$1"
 shift 1
 
+sshCommand=()
+
 while [ "$#" -gt 0 ]; do
     i="$1"; shift 1
     case "$i" in
@@ -52,9 +54,17 @@ while [ "$#" -gt 0 ]; do
         k="$1"; shift 1
         extraBuildFlags+=("$i" "$j" "$k")
         ;;
-      *)
+      --)
+        sshCommand=("$@")
+        break
+        ;;
+      -*)
         log "$0: unknown option \`$i'"
         exit 1
+        ;;
+      *)
+        sshCommand=("$i" "$@")
+        break
         ;;
     esac
 done
@@ -109,7 +119,11 @@ build() {
         logVerbose "Running nix with these NIX_SSHOPTS: $SSHOPTS"
         NIX_SSHOPTS=$SSHOPTS runCmd nix "${flakeFlags[@]}" copy "${copyFlags[@]}" --derivation --to "ssh-ng://$targetHost?compress=1" "$drv"
         mapfile -t paths < <(ssh $SSHOPTS "$targetHost" nix-store -r "$drv" "${buildArgs[@]}")
-        runCmd ssh -t $SSHOPTS "$targetHost" nix shell "${paths[@]}"
+        if [ "${#sshCommand[@]}" -gt 0 ]; then
+            runCmd ssh -t $SSHOPTS "$targetHost" nix shell "${paths[@]}" --command "${sshCommand[@]}"
+        else
+            runCmd ssh -t $SSHOPTS "$targetHost" nix shell "${paths[@]}"
+        fi
     else
         log "nix eval failed"
         exit 1
