@@ -73,7 +73,8 @@ runCmd() {
 }
 
 # Use a persistent SSH connection for all remote commands.
-tmpDir=$(mktemp -t -d nix-remote.XXXXXX)
+# Use /tmp: the macOS $TMPDIR is too long for a socket path (104 byte limit).
+tmpDir=$(mktemp -d /tmp/nix-remote.XXXXXX)
 SSHOPTS="$SSHOPTS -o ControlMaster=auto -o ControlPath=$tmpDir/ssh-%C -o ControlPersist=60"
 
 cleanup() {
