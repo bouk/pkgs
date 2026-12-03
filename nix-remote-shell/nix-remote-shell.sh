@@ -82,6 +82,18 @@ runCmd() {
     "$@"
 }
 
+# Use a persistent SSH connection for all remote commands.
+tmpDir=$(mktemp -t -d nix-remote.XXXXXX)
+SSHOPTS="$SSHOPTS -o ControlMaster=auto -o ControlPath=$tmpDir/ssh-%C -o ControlPersist=60"
+
+cleanup() {
+    for ctrl in "$tmpDir"/ssh-*; do
+        [ -e "$ctrl" ] || continue
+        ssh -o ControlPath="$ctrl" -O exit dummyhost 2>/dev/null || true
+    done
+    rm -rf "$tmpDir"
+}
+trap cleanup EXIT
 
 build() {
     logVerbose "Building in flake mode."
